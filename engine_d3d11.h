@@ -60,4 +60,22 @@ MEVec3 meAdd3(MEVec3 a, MEVec3 b);
 float  meDist3(MEVec3 a, MEVec3 b);
 MEVec3 meRotateY(MEVec3 centre, MEVec3 p, float angle);
 float  meRandom_f(float min, float max);
+
+// colours
+#define RED ((MEColor){ 1, 0, 0 })
+#define GREEN ((MEColor){ 0, 1, 0 })
+#define BLUE ((MEColor){ 0, 0, 1 })
+#define WHITE ((MEColor){ 1, 1, 1 })
+#define BLACK ((MEColor){ 0, 0, 0 })
+#define YELLOW   ((MEColor){ 1.0f, 1.0f, 0.0f })
+#define CYAN     ((MEColor){ 0.0f, 1.0f, 1.0f })
+#define MAGENTA  ((MEColor){ 1.0f, 0.0f, 1.0f })
+#define ORANGE   ((MEColor){ 1.0f, 0.5f, 0.0f })
+#define PINK     ((MEColor){ 1.0f, 0.4f, 0.7f })
+#define PURPLE   ((MEColor){ 0.5f, 0.2f, 0.8f })
+#define LIME     ((MEColor){ 0.6f, 1.0f, 0.2f })
+#define SKYBLUE  ((MEColor){ 0.4f, 0.7f, 1.0f })
+#define BROWN    ((MEColor){ 0.6f, 0.35f, 0.15f })
+#define GRAY     ((MEColor){ 0.5f, 0.5f, 0.5f })
+#define DARKGRAY ((MEColor){ 0.25f, 0.25f, 0.25f })
 #endif

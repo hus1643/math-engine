@@ -3,10 +3,7 @@
 #include <time.h>
 #include <stdlib.h>
 #include <stdio.h>
-#define RED ((MEColor){ 1, 0, 0 })
-#define GREEN ((MEColor){ 0, 1, 0 })
-#define BLUE ((MEColor){ 0, 0, 1 })
-#define WHITE ((MEColor){ 1, 1, 1 })
+
 const float GRAVITY = 9.81f;
 typedef struct { 
     MEVec3 pos, vel,accel; 
@@ -33,20 +30,22 @@ int main(void) {
     Body balls[MAX_BALLS];
     for (int i = 0; i < MAX_BALLS; i++){
         balls[i] = (Body){
-            .pos = { meRandom_f(-2.5f, 2.5f), 2.5f, 0.0f },
-            .vel = { 0.0f, 0.0f, 0.0f },
-            .accel = { 0.0f, -GRAVITY, 0.0f },
+            .pos   = { (i == 0) ? -1.5f : 1.5f, 1.5f, 0.0f },
+            .vel = { (i == 0) ? 1.0f : 0.0f, 0.0f, 0.0f },
+            .accel = { 0.0f, 0.0f, 0.0f },
             .radius = 0.3f,
             .bounciness = (i == 0) ? 0.9f : 0.5f,
-            .color = { meRandom_f(0.3f, 0.9f), meRandom_f(0.3f, 0.9f), meRandom_f(0.3f, 0.9f) } 
+            .color = (i == 0) ? RED : GREEN,
         };
     }
-    float angle = 0.8f, height = 5.0f, dist = 9.0f;
+    float angle = 0.8f;
+    float height = 5.0f; 
+    float dist = 9.0f;
     printf("Renderer: %s\n", meGetGPUName(w));
     bool paused = false;
     while (!meWindowShouldClose(w)) {
         meBeginDrawing(w);
-        meClearBackground(w, WHITE);
+        meClearBackground(w, BLACK);
         float dt = fminf(meGetFrameTime(w), 0.05f);
         if (meIsKeyPressed(w, ME_KEY_SPACE)) 
             paused = !paused;
@@ -84,8 +83,54 @@ int main(void) {
             if (before < 0.0f && b->vel.y > 0.0f)   // it just hit the floor
                 b->vel.y *= b->bounciness; 
             axis_bounce(&b->pos.z, &b->vel.z, -2.5f + r, 2.5f - r);
-            meDrawSphere(w, b->pos, r, b->color);
         }
+
+        float d = meDist3(balls[0].pos, balls[1].pos);
+        float touch = balls[0].radius + balls[1].radius;
+
+        if (d < touch && d > 0.0f) {
+            Body *A = &balls[0];
+            Body *B = &balls[1];
+
+            // direction from A to B, scaled to length 1
+            float nx = (B->pos.x - A->pos.x) / d;
+            float ny = (B->pos.y - A->pos.y) / d;
+            float nz = (B->pos.z - A->pos.z) / d;
+
+            float overlap = touch - d;
+            float push = overlap / 2.0f;
+
+            // A moves backwards along the arrow, B moves forwards
+            A->pos.x -= nx * push;
+            A->pos.y -= ny * push;
+            A->pos.z -= nz * push;
+
+            B->pos.x += nx * push;
+            B->pos.y += ny * push;
+            B->pos.z += nz * push;
+            float vn = (B->vel.x - A->vel.x) * nx
+            + (B->vel.y - A->vel.y) * ny
+            + (B->vel.z - A->vel.z) * nz;
+
+            if (vn < 0.0f) {          // only if they're moving towards each other
+                A->vel.x += vn * nx;
+                A->vel.y += vn * ny;
+                A->vel.z += vn * nz;
+
+                B->vel.x -= vn * nx;
+                B->vel.y -= vn * ny;
+                B->vel.z -= vn * nz;
+            }
+            balls[0].color = YELLOW;
+            printf("dist=%.3f  touch=%.3f\n", d, touch);
+        } else {
+            balls[0].color = RED;
+        }
+
+        for (int i = 0; i < MAX_BALLS; i++){
+             meDrawSphere(w, balls[i].pos, balls[i].radius, balls[i].color);
+        }
+
         meEndMode3D(w);
         meEndDrawing(w);
     }
