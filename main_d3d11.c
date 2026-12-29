@@ -4,6 +4,16 @@
 #include <stdlib.h>
 #include <stdio.h>
 
+#define CELL 0.2f
+#define NX 25
+#define NY 20
+#define NZ 25
+#define NCELLS (NX * NY * NZ)
+#define MAX_BALLS 300
+
+static int head[NCELLS];
+static int next[MAX_BALLS];
+
 const float GRAVITY = 9.81f;
 typedef struct { 
     MEVec3 pos, vel,accel; 
@@ -11,6 +21,13 @@ typedef struct {
     MEColor color; 
     float bounciness;
 } Body;
+
+static int cell_coord(float pos, float low, int count) {
+    int c = (int)((pos - low) / CELL);   // how many cells from the edge
+    if (c < 0) c = 0;
+    if (c >= count) c = count - 1;
+    return c;
+}
 
 static void axis_bounce(float *p, float *v, float lo, float hi) {
     if (*p < lo) { 
@@ -54,7 +71,7 @@ int main(void) {
     if (!w) return 1;
     srand((unsigned)time(NULL));   // Initialization, should only be called once.
     rand();
-    int MAX_BALLS= 400;
+
     Body balls[MAX_BALLS];
     for (int i = 0; i < MAX_BALLS; i++){
        balls[i] = (Body){
@@ -63,7 +80,7 @@ int main(void) {
             .accel = { 0.0f, -GRAVITY, 0.0f },
             .radius = 0.05f,
             .bounciness = meRandom_f(0.8f, 1.0f),
-            .color = { meRandom_f(0.3f, 1.0f), meRandom_f(0.3f, 1.0f), meRandom_f(0.3f, 1.0f) }
+            .color = { meRandom_f(0.1f, 1.0f), meRandom_f(0.7f, 1.0f), meRandom_f(0.3f, 1.0f) }
         };
     }
     float angle = 0.8f;
@@ -112,17 +129,41 @@ int main(void) {
                 b->vel.y *= b->bounciness; 
             axis_bounce(&b->pos.z, &b->vel.z, -2.5f + r, 2.5f - r);
         }
-        for(int i = 0; i < MAX_BALLS; i++){ 
-            Body *A = &balls[i];
-            for(int j = 0; j < MAX_BALLS; j++){
-                Body *B = &balls[j];
-                colisionCheck(A,B);
-            }
-            meDrawSphere(w, balls[i].pos, balls[i].radius, balls[i].color);
+        // 1. put every ball into its cell
+        for (int c = 0; c < NCELLS; c++) head[c] = -1;
+        for (int i = 0; i < MAX_BALLS; i++) {
+            int cx = cell_coord(balls[i].pos.x, -2.5f, NX);
+            int cy = cell_coord(balls[i].pos.y,  0.0f, NY);
+            int cz = cell_coord(balls[i].pos.z, -2.5f, NZ);
+            int c = cx + NX * (cy + NY * cz);
+            next[i] = head[c];
+            head[c] = i;
         }
 
-        meEndMode3D(w);
-        meEndDrawing(w);
+        // 2. check each ball against its neighbours
+        for (int i = 0; i < MAX_BALLS; i++) {
+            int cx = cell_coord(balls[i].pos.x, -2.5f, NX);
+            int cy = cell_coord(balls[i].pos.y,  0.0f, NY);
+            int cz = cell_coord(balls[i].pos.z, -2.5f, NZ);
+
+            for (int x = cx - 1; x <= cx + 1; x++)
+            for (int y = cy - 1; y <= cy + 1; y++)
+            for (int z = cz - 1; z <= cz + 1; z++) {
+                if (x < 0 || x >= NX || y < 0 || y >= NY || z < 0 || z >= NZ)
+                    continue;
+                for (int j = head[x + NX * (y + NY * z)]; j != -1; j = next[j]) {
+                    if (j > i)
+                        colisionCheck(&balls[i], &balls[j]);
+                }
+            }
+        }
+    // 3. draw, on its own
+    for (int i = 0; i < MAX_BALLS; i++){
+        float s = balls[i].radius * 2.0f;
+        meDrawCube(w, balls[i].pos, (MEVec3){ s, s, s }, balls[i].color);
+    }
+    meEndMode3D(w);
+    meEndDrawing(w);
     }
     meCloseWindow(w);
     return 0;
