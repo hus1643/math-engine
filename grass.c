@@ -1,10 +1,16 @@
 #include <math.h>
 #include "engine_d3d11.h"
 
+#define BLADES 5000
 
-void drawBlade(MEWindow *w, MEVec3 root, float lean) {
+typedef struct {
+    MEVec3 root;    // where it grows
+    float tall;     // its height
+} Blade;
+
+void drawBlade(MEWindow *w, MEVec3 root, float tall, float lean) {
     int pieces = 4;
-    float tall = 0.4f;                  // height of a blade
+    
     MEVec3 below = root;
 
     for (int i = 1; i <= pieces; i++) {
@@ -19,7 +25,11 @@ void drawBlade(MEWindow *w, MEVec3 root, float lean) {
 int main(void) {
     MEWindow *w = meInitWindow(1000, 700, "Grass");
     if (!w) return 1;
-
+    Blade blades[BLADES];
+    for (int i = 0; i < BLADES; i++) {
+        blades[i].root = (MEVec3){ meRandom_f(-1.5f, 1.5f), 0.0f, meRandom_f(-1.5f, 1.5f) };
+        blades[i].tall = meRandom_f(0.2f, 0.5f);
+    }
     float camAngle = 0.0f;    // camera: which side we look from
     float time_s = 0.0f;   // our clock
 
@@ -46,11 +56,8 @@ int main(void) {
         // blades of grass
         float lean = sinf(time_s * 2.0f) * 0.12f;
 
-        for (int i = 0; i < 20; i++) {          // 20 along x
-            for (int j = 0; j < 20; j++) {      // 20 along z
-                MEVec3 root = { -1.425f + i * 0.15f, 0.0f, -1.425f + j * 0.15f };
-                drawBlade(w, root, lean);
-            }
+        for (int i = 0; i < BLADES; i++){
+            drawBlade(w, blades[i].root, blades[i].tall, lean);
         }
 
         meEndMode3D(w);
