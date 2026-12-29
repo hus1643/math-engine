@@ -14,28 +14,56 @@ typedef struct {
 
 static void axis_bounce(float *p, float *v, float lo, float hi) {
     if (*p < lo) { 
-        *p = lo; *v =  fabsf(*v); 
+        *p = lo; 
+        *v =  fabsf(*v); 
     }
     if (*p > hi) { 
-        *p = hi; *v = -fabsf(*v); 
+        *p = hi; 
+        *v = -fabsf(*v); 
     }
 }
+
+void colisionCheck(Body *A,Body *B){
+    MEVec3 displacement = meSub3(B->pos, A->pos);
+    float distance = meMag3(displacement);
+    float min_distance = A->radius + B->radius;
+    if (distance < min_distance && distance > 0.0f) {
+        // Unit vector from A towards B
+        MEVec3 normal = meScale3(displacement, 1.0f / distance);
+        // Separate the spheres to remove positional overlap
+        float overlap = min_distance - distance;
+        MEVec3 correction = meScale3(normal, overlap * 0.5f);
+        A->pos = meSub3(A->pos, correction);
+        B->pos = meAdd3(B->pos, correction);
+        // Relative velocity and its component along the normal
+        MEVec3 relative_velocity = meSub3(B->vel, A->vel);
+        float vn = meDot3(relative_velocity, normal);
+        // Only respond if the spheres are approaching
+        if (vn < 0.0f) {
+            float e = fminf(A->bounciness, B->bounciness);
+            MEVec3 impulse = meScale3(normal, (1.0f + e) * 0.5f * vn);
+            A->vel = meAdd3(A->vel, impulse);
+            B->vel = meSub3(B->vel, impulse);
+        }
+    }
+}
+
 float t = 0.0f;  
 int main(void) {
     MEWindow *w = meInitWindow(1000, 700, "Math Engine");
     if (!w) return 1;
     srand((unsigned)time(NULL));   // Initialization, should only be called once.
     rand();
-    int MAX_BALLS= 200;
+    int MAX_BALLS= 400;
     Body balls[MAX_BALLS];
     for (int i = 0; i < MAX_BALLS; i++){
-        balls[i] = (Body){
-            .pos   = { (i == 0) ? -1.5f : 1.5f, 1.5f, 0.0f },
-            .vel = { (i == 0) ? 1.0f : 0.0f, 0.0f, 0.0f },
-            .accel = { 0.0f, 0.0f, 0.0f },
+       balls[i] = (Body){
+            .pos   = { meRandom_f(-2.0f, 2.0f), meRandom_f(0.2f, 3.8f), meRandom_f(-2.0f, 2.0f) },
+            .vel   = { meRandom_f(-1.0f, 1.0f), meRandom_f(-1.0f, 1.0f), meRandom_f(-1.0f, 1.0f) },
+            .accel = { 0.0f, -GRAVITY, 0.0f },
             .radius = 0.05f,
-            .bounciness = (i == 0) ? 0.9f : 0.5f,
-            .color = (i == 0) ? RED : GREEN,
+            .bounciness = meRandom_f(0.8f, 1.0f),
+            .color = { meRandom_f(0.3f, 1.0f), meRandom_f(0.3f, 1.0f), meRandom_f(0.3f, 1.0f) }
         };
     }
     float angle = 0.8f;
@@ -84,51 +112,13 @@ int main(void) {
                 b->vel.y *= b->bounciness; 
             axis_bounce(&b->pos.z, &b->vel.z, -2.5f + r, 2.5f - r);
         }
-
-        float d = meDist3(balls[0].pos, balls[1].pos);
-        float touch = balls[0].radius + balls[1].radius;
-
-        if (d < touch && d > 0.0f) {
-            Body *A = &balls[0];
-            Body *B = &balls[1];
-
-            // direction from A to B, scaled to length 1
-            float nx = (B->pos.x - A->pos.x) / d;
-            float ny = (B->pos.y - A->pos.y) / d;
-            float nz = (B->pos.z - A->pos.z) / d;
-
-            float overlap = touch - d;
-            float push = overlap / 2.0f;
-
-            // A moves backwards along the arrow, B moves forwards
-            A->pos.x -= nx * push;
-            A->pos.y -= ny * push;
-            A->pos.z -= nz * push;
-
-            B->pos.x += nx * push;
-            B->pos.y += ny * push;
-            B->pos.z += nz * push;
-            float vn = (B->vel.x - A->vel.x) * nx
-            + (B->vel.y - A->vel.y) * ny
-            + (B->vel.z - A->vel.z) * nz;
-
-            if (vn < 0.0f) {          // only if they're moving towards each other
-                A->vel.x += vn * nx;
-                A->vel.y += vn * ny;
-                A->vel.z += vn * nz;
-
-                B->vel.x -= vn * nx;
-                B->vel.y -= vn * ny;
-                B->vel.z -= vn * nz;
+        for(int i = 0; i < MAX_BALLS; i++){ 
+            Body *A = &balls[i];
+            for(int j = 0; j < MAX_BALLS; j++){
+                Body *B = &balls[j];
+                colisionCheck(A,B);
             }
-            balls[0].color = YELLOW;
-            printf("dist=%.3f  touch=%.3f\n", d, touch);
-        } else {
-            balls[0].color = RED;
-        }
-
-        for (int i = 0; i < MAX_BALLS; i++){
-             meDrawSphere(w, balls[i].pos, balls[i].radius, balls[i].color);
+            meDrawSphere(w, balls[i].pos, balls[i].radius, balls[i].color);
         }
 
         meEndMode3D(w);

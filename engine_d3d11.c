@@ -453,29 +453,18 @@ void meDrawAxis2D(MEWindow *w, MEColor c) {
 }
 
 /* ---------------- 3D camera ---------------- */
-
-static MEVec3 sub3(MEVec3 a, MEVec3 b) { return (MEVec3){ a.x - b.x, a.y - b.y, a.z - b.z }; }
-static float dot3(MEVec3 a, MEVec3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
-static MEVec3 cross3(MEVec3 a, MEVec3 b) {
-    return (MEVec3){ a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x };
-}
-static MEVec3 norm3(MEVec3 a) {
-    float l = sqrtf(dot3(a, a));
-    return l > 0 ? (MEVec3){ a.x / l, a.y / l, a.z / l } : a;
-}
-
 static Transform camera_transform(const MEWindow *w, MECamera cam) {
     const float zn = 0.05f, zf = 1000.0f;
-    MEVec3 f = norm3(sub3(cam.target, cam.position));
-    MEVec3 s = norm3(cross3(f, cam.up));
-    MEVec3 u = cross3(s, f);
+    MEVec3 f = meNorm3(meSub3(cam.target, cam.position));
+    MEVec3 s = meNorm3(meCross3(f, cam.up));
+    MEVec3 u = meCross3(s, f);
     float ky = 1.0f / tanf(cam.fovy * PI / 360.0f), kx = ky / meGetAspect(w);
     float q = zf / (zf - zn);
     return (Transform){{
-        { s.x * kx, s.y * kx, s.z * kx, -dot3(s, cam.position) * kx },
-        { u.x * ky, u.y * ky, u.z * ky, -dot3(u, cam.position) * ky },
-        { f.x * q,  f.y * q,  f.z * q,  -dot3(f, cam.position) * q - zn * q },
-        { f.x,      f.y,      f.z,      -dot3(f, cam.position) } }};
+        { s.x * kx, s.y * kx, s.z * kx, -meDot3(s, cam.position) * kx },
+        { u.x * ky, u.y * ky, u.z * ky, -meDot3(u, cam.position) * ky },
+        { f.x * q,  f.y * q,  f.z * q,  -meDot3(f, cam.position) * q - zn * q },
+        { f.x,      f.y,      f.z,      -meDot3(f, cam.position) } }};
 }
 
 void meBeginMode3D(MEWindow *w, MECamera cam) {
@@ -505,7 +494,7 @@ bool meWorldTo2D(const MEWindow *w, MECamera cam, MEVec3 p, MEVec2 *out) {
 
 /* simple fixed directional light so solids look solid */
 static MEColor shade(MEColor c, MEVec3 n) {
-    float d = dot3(norm3(n), norm3((MEVec3){ 0.4f, 1.0f, 0.6f }));
+    float d = meDot3(meNorm3(n), meNorm3((MEVec3){ 0.4f, 1.0f, 0.6f }));
     float k = 0.35f + 0.65f * (d > 0 ? d : 0);
     return (MEColor){ c.r * k, c.g * k, c.b * k };
 }
