@@ -10,7 +10,7 @@ typedef struct {
 
 void drawBlade(MEWindow *w, MEVec3 root, float tall, float lean) {
     int pieces = 4;
-    
+
     MEVec3 below = root;
 
     for (int i = 1; i <= pieces; i++) {
@@ -54,9 +54,10 @@ int main(void) {
         meDrawGrid(w, 4, 0.5f, (MEColor){ 0.25f, 0.25f, 0.25f });
 
         // blades of grass
-        float lean = sinf(time_s * 2.0f) * 0.12f;
+        for (int i = 0; i < BLADES; i++) {
+            float delay = blades[i].root.x * 2.0f;          // further along = later
+            float lean = sinf(time_s * 2.0f - delay) * 0.12f;
 
-        for (int i = 0; i < BLADES; i++){
             drawBlade(w, blades[i].root, blades[i].tall, lean);
         }
 
