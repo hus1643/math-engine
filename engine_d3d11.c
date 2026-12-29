@@ -55,6 +55,9 @@ struct MEWindow {
     MEVec2 mouse, mouse_delta;
     bool dragging;
     float wheel_move;
+    ID3D11VertexShader *ivs;
+    ID3D11InputLayout *ilayout;
+    ID3D11Buffer *cube_vb, *inst_vb;
 };
 
 static const char *SHADER =
@@ -63,8 +66,9 @@ static const char *SHADER =
     "V vs(float3 p : POSITION, float3 c : COLOR) {\n"
     "  float4 q = float4(p, 1); V o;\n"
     "  o.p = float4(dot(r0,q), dot(r1,q), dot(r2,q), dot(r3,q)); o.c = c; return o; }\n"
+    "V vsi(float3 p : POSITION, float3 k : COLOR, float4 at : INSTPOS, float3 col : INSTCOL) {\n"
+    "  return vs(p * at.w + at.xyz, k * col); }\n"
     "float4 ps(V i) : SV_TARGET { return float4(i.c, 1); }\n";
-
 /* ---------------- window thread ---------------- */
 
 static LRESULT CALLBACK wnd_proc(HWND h, UINT msg, WPARAM wp, LPARAM lp) {
@@ -273,6 +277,7 @@ void meCloseWindow(MEWindow *w) {
     RELEASE(w->vbo); RELEASE(w->raster); RELEASE(w->layout);
     RELEASE(w->ps);  RELEASE(w->vs);     RELEASE(w->rtv);
     RELEASE(w->cbo); RELEASE(w->dsv);    RELEASE(w->depth_on); RELEASE(w->depth_off);
+    RELEASE(w->ivs); RELEASE(w->ilayout); RELEASE(w->cube_vb); RELEASE(w->inst_vb);
     RELEASE(w->swap); RELEASE(w->ctx);   RELEASE(w->device);
     if (w->hwnd) PostMessageA(w->hwnd, WM_ME_DESTROY, 0, 0);
     if (w->thread) {
@@ -555,6 +560,75 @@ void meDrawGrid(MEWindow *w, int half, float spacing, MEColor c) {
         meDrawLine3D(w, (MEVec3){ -e, 0, t }, (MEVec3){ e, 0, t }, c);
     }
 }
+
+// cubes
+#define MAX_INSTANCES 100000
+
+static bool init_cubes(MEWindow *w) {
+    static const int face[6][4] = { {1,3,7,5}, {0,4,6,2}, {2,6,7,3}, {0,1,5,4}, {4,5,7,6}, {0,2,3,1} };
+    static const MEVec3 normal[6] = { {1,0,0}, {-1,0,0}, {0,1,0}, {0,-1,0}, {0,0,1}, {0,0,-1} };
+    static const int order[6] = { 0, 1, 2, 0, 2, 3 };
+    MEVec3 c[8];
+    Vertex cube[36];
+    box_corners((MEVec3){ 0, 0, 0 }, (MEVec3){ 1, 1, 1 }, c);
+    for (int f = 0, n = 0; f < 6; f++) {
+        float k = shade((MEColor){ 1, 1, 1 }, normal[f]).r;   /* brightness of this face */
+        for (int i = 0; i < 6; i++, n++) {
+            MEVec3 p = c[face[f][order[i]]];
+            cube[n] = (Vertex){ p.x, p.y, p.z, k, k, k };
+        }
+    }
+
+    D3D11_BUFFER_DESC cd = { .ByteWidth = sizeof cube, .Usage = D3D11_USAGE_IMMUTABLE,
+        .BindFlags = D3D11_BIND_VERTEX_BUFFER };
+    D3D11_SUBRESOURCE_DATA data = { .pSysMem = cube };
+    D3D11_BUFFER_DESC id = { .ByteWidth = MAX_INSTANCES * sizeof(MECubeInstance),
+        .Usage = D3D11_USAGE_DYNAMIC, .BindFlags = D3D11_BIND_VERTEX_BUFFER,
+        .CPUAccessFlags = D3D11_CPU_ACCESS_WRITE };
+    D3D11_INPUT_ELEMENT_DESC el[] = {
+        { "POSITION", 0, DXGI_FORMAT_R32G32B32_FLOAT,    0, 0,  D3D11_INPUT_PER_VERTEX_DATA,   0 },
+        { "COLOR",    0, DXGI_FORMAT_R32G32B32_FLOAT,    0, 12, D3D11_INPUT_PER_VERTEX_DATA,   0 },
+        { "INSTPOS",  0, DXGI_FORMAT_R32G32B32A32_FLOAT, 1, 0,  D3D11_INPUT_PER_INSTANCE_DATA, 1 },
+        { "INSTCOL",  0, DXGI_FORMAT_R32G32B32_FLOAT,    1, 16, D3D11_INPUT_PER_INSTANCE_DATA, 1 } };
+
+    ID3DBlob *vsb = compile("vsi", "vs_4_0");
+    if (!vsb) return false;
+    const void *vp = ID3D10Blob_GetBufferPointer(vsb);
+    SIZE_T vn = ID3D10Blob_GetBufferSize(vsb);
+    bool ok = SUCCEEDED(ID3D11Device_CreateVertexShader(w->device, vp, vn, NULL, &w->ivs))
+           && SUCCEEDED(ID3D11Device_CreateInputLayout(w->device, el, 4, vp, vn, &w->ilayout))
+           && SUCCEEDED(ID3D11Device_CreateBuffer(w->device, &cd, &data, &w->cube_vb))
+           && SUCCEEDED(ID3D11Device_CreateBuffer(w->device, &id, NULL, &w->inst_vb));
+    RELEASE(vsb);
+    return ok;
+}
+
+void meDrawCubes(MEWindow *w, const MECubeInstance *cubes, int count) {
+    if (!w->visible || count <= 0) return;
+    if (!w->inst_vb && !init_cubes(w)) return;   /* set up on first use */
+    if (count > MAX_INSTANCES) count = MAX_INSTANCES;
+    flush(w);                                    /* draw anything waiting */
+
+    D3D11_MAPPED_SUBRESOURCE map;
+    if (FAILED(ID3D11DeviceContext_Map(w->ctx, (ID3D11Resource *)w->inst_vb, 0,
+                                       D3D11_MAP_WRITE_DISCARD, 0, &map))) return;
+    memcpy(map.pData, cubes, count * sizeof *cubes);
+    ID3D11DeviceContext_Unmap(w->ctx, (ID3D11Resource *)w->inst_vb, 0);
+
+    ID3D11Buffer *buffers[2] = { w->cube_vb, w->inst_vb };
+    UINT strides[2] = { sizeof(Vertex), sizeof(MECubeInstance) }, offsets[2] = { 0, 0 };
+    ID3D11DeviceContext_IASetInputLayout(w->ctx, w->ilayout);
+    ID3D11DeviceContext_IASetVertexBuffers(w->ctx, 0, 2, buffers, strides, offsets);
+    ID3D11DeviceContext_IASetPrimitiveTopology(w->ctx, D3D11_PRIMITIVE_TOPOLOGY_TRIANGLELIST);
+    ID3D11DeviceContext_VSSetShader(w->ctx, w->ivs, NULL, 0);
+    ID3D11DeviceContext_DrawInstanced(w->ctx, 36, count, 0, 0);
+
+    /* put the normal drawing setup back */
+    ID3D11DeviceContext_IASetInputLayout(w->ctx, w->layout);
+    ID3D11DeviceContext_IASetVertexBuffers(w->ctx, 0, 1, &w->vbo, strides, offsets);
+    ID3D11DeviceContext_VSSetShader(w->ctx, w->vs, NULL, 0);
+}
+
 
 /* ---------------- math ---------------- */
 

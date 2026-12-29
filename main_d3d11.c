@@ -4,12 +4,12 @@
 #include <stdlib.h>
 #include <stdio.h>
 
-#define CELL 0.2f
-#define NX 25
-#define NY 20
-#define NZ 25
+#define CELL 0.05f
+#define NX 100
+#define NY 80
+#define NZ 100
 #define NCELLS (NX * NY * NZ)
-#define MAX_BALLS 300
+#define MAX_BALLS 100000
 
 static int head[NCELLS];
 static int next[MAX_BALLS];
@@ -21,6 +21,10 @@ typedef struct {
     MEColor color; 
     float bounciness;
 } Body;
+static Body balls[MAX_BALLS];
+
+
+
 
 static int cell_coord(float pos, float low, int count) {
     int c = (int)((pos - low) / CELL);   // how many cells from the edge
@@ -42,9 +46,11 @@ static void axis_bounce(float *p, float *v, float lo, float hi) {
 
 void colisionCheck(Body *A,Body *B){
     MEVec3 displacement = meSub3(B->pos, A->pos);
-    float distance = meMag3(displacement);
+    float dist_sq = meDot3(displacement, displacement);   // x² + y² + z²
     float min_distance = A->radius + B->radius;
-    if (distance < min_distance && distance > 0.0f) {
+
+    if (dist_sq < min_distance * min_distance && dist_sq > 0.0f) {
+        float distance = sqrtf(dist_sq); 
         // Unit vector from A towards B
         MEVec3 normal = meScale3(displacement, 1.0f / distance);
         // Separate the spheres to remove positional overlap
@@ -72,13 +78,12 @@ int main(void) {
     srand((unsigned)time(NULL));   // Initialization, should only be called once.
     rand();
 
-    Body balls[MAX_BALLS];
     for (int i = 0; i < MAX_BALLS; i++){
        balls[i] = (Body){
             .pos   = { meRandom_f(-2.0f, 2.0f), meRandom_f(0.2f, 3.8f), meRandom_f(-2.0f, 2.0f) },
             .vel   = { meRandom_f(-1.0f, 1.0f), meRandom_f(-1.0f, 1.0f), meRandom_f(-1.0f, 1.0f) },
             .accel = { 0.0f, -GRAVITY, 0.0f },
-            .radius = 0.05f,
+            .radius = 0.01f,
             .bounciness = meRandom_f(0.8f, 1.0f),
             .color = { meRandom_f(0.1f, 1.0f), meRandom_f(0.7f, 1.0f), meRandom_f(0.3f, 1.0f) }
         };
@@ -117,6 +122,7 @@ int main(void) {
         meBeginMode3D(w, cam);
         meDrawGrid(w, 20, 0.5f, (MEColor){ 0.25f, 0.25f, 0.25f });
         meDrawCubeWires(w, (MEVec3){ 0, 2, 0 }, (MEVec3){ 5, 4, 5 }, (MEColor){ 0.6f, 0.6f, 0.6f });
+        clock_t t0 = clock();
         for (int i = 0; i < MAX_BALLS; i++) {
             Body *b = &balls[i];
             b->vel = meAdd3(b->vel, (MEVec3){ b->accel.x * step, b->accel.y * step, b->accel.z * step });
@@ -145,10 +151,17 @@ int main(void) {
             int cx = cell_coord(balls[i].pos.x, -2.5f, NX);
             int cy = cell_coord(balls[i].pos.y,  0.0f, NY);
             int cz = cell_coord(balls[i].pos.z, -2.5f, NZ);
+            // how far across its cell is the ball? below 0.5 means the lower half
+            float fx = (balls[i].pos.x + 2.5f) / CELL - cx;
+            float fy =  balls[i].pos.y         / CELL - cy;
+            float fz = (balls[i].pos.z + 2.5f) / CELL - cz;
 
-            for (int x = cx - 1; x <= cx + 1; x++)
-            for (int y = cy - 1; y <= cy + 1; y++)
-            for (int z = cz - 1; z <= cz + 1; z++) {
+            int x0 = (fx < 0.5f) ? cx - 1 : cx;
+            int y0 = (fy < 0.5f) ? cy - 1 : cy;
+            int z0 = (fz < 0.5f) ? cz - 1 : cz;
+            for (int x = x0; x <= x0 + 1; x++)
+            for (int y = y0; y <= y0 + 1; y++)
+            for (int z = z0; z <= z0 + 1; z++) {
                 if (x < 0 || x >= NX || y < 0 || y >= NY || z < 0 || z >= NZ)
                     continue;
                 for (int j = head[x + NX * (y + NY * z)]; j != -1; j = next[j]) {
@@ -158,10 +171,13 @@ int main(void) {
             }
         }
     // 3. draw, on its own
-    for (int i = 0; i < MAX_BALLS; i++){
-        float s = balls[i].radius * 2.0f;
-        meDrawCube(w, balls[i].pos, (MEVec3){ s, s, s }, balls[i].color);
-    }
+    clock_t t1 = clock();
+    static MECubeInstance cubes[MAX_BALLS];
+    for (int i = 0; i < MAX_BALLS; i++)
+        cubes[i] = (MECubeInstance){ balls[i].pos, balls[i].radius * 2.0f, balls[i].color };
+    meDrawCubes(w, cubes, MAX_BALLS);
+    clock_t t2 = clock();
+    printf("physics %ld ms, draw %ld ms\n", (long)(t1 - t0), (long)(t2 - t1));
     meEndMode3D(w);
     meEndDrawing(w);
     }

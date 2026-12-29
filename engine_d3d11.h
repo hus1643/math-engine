@@ -52,7 +52,8 @@ void meDrawCube(MEWindow *w, MEVec3 centre, MEVec3 size, MEColor c);
 void meDrawCubeWires(MEWindow *w, MEVec3 centre, MEVec3 size, MEColor c);
 void meDrawSphere(MEWindow *w, MEVec3 centre, float radius, MEColor c);
 void meDrawGrid(MEWindow *w, int half_lines, float spacing, MEColor c);
-
+typedef struct { MEVec3 pos; float size; MEColor color; } MECubeInstance;
+void meDrawCubes(MEWindow *w, const MECubeInstance *cubes, int count);
 /* Where a 3D point lands in 2D coordinates. False if behind the camera. */
 bool meWorldTo2D(const MEWindow *w, MECamera cam, MEVec3 p, MEVec2 *out);
 
