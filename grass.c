@@ -6,19 +6,36 @@
 typedef struct {
     MEVec3 root;    // where it grows
     float tall;     // its height
+    float facing;   // which way the flat side points
 } Blade;
 
-void drawBlade(MEWindow *w, MEVec3 root, float tall, float leanX, float leanZ) {
+void drawBlade(MEWindow *w, MEVec3 root, float tall, float facing,
+               float leanX, float leanZ) {
     int pieces = 4;
+    float sx = cosf(facing), sz = sinf(facing);   // sideways direction
 
     MEVec3 below = root;
+    float belowHalf = 0.02f;                      // half the width at the root
+    MEColor belowCol = { 0.05f, 0.3f, 0.05f };    // dark at the bottom
 
     for (int i = 1; i <= pieces; i++) {
         float h = (float)i / pieces;
         MEVec3 above = { root.x + leanX * h * h, h * tall, root.z + leanZ * h * h };
+        float aboveHalf = 0.02f * (1.0f - h);     // narrows to a point
+        MEColor aboveCol = { 0.05f + 0.45f * h, 0.3f + 0.6f * h, 0.05f + 0.15f * h };
 
-        meDrawLine3D(w, below, above, (MEColor){ 0.2f, 0.8f, 0.2f });
+        // the four corners of this piece
+        MEVec3 a = { below.x - sx * belowHalf, below.y, below.z - sz * belowHalf };
+        MEVec3 b = { below.x + sx * belowHalf, below.y, below.z + sz * belowHalf };
+        MEVec3 c = { above.x + sx * aboveHalf, above.y, above.z + sz * aboveHalf };
+        MEVec3 d = { above.x - sx * aboveHalf, above.y, above.z - sz * aboveHalf };
+
+        meVertex(w, a, belowCol);  meVertex(w, b, belowCol);  meVertex(w, c, aboveCol);
+        meVertex(w, a, belowCol);  meVertex(w, c, aboveCol);  meVertex(w, d, aboveCol);
+
         below = above;
+        belowHalf = aboveHalf;
+        belowCol = aboveCol;
     }
 }
 
@@ -29,6 +46,7 @@ int main(void) {
     for (int i = 0; i < BLADES; i++) {
         blades[i].root = (MEVec3){ meRandom_f(-1.5f, 1.5f), 0.0f, meRandom_f(-1.5f, 1.5f) };
         blades[i].tall = meRandom_f(0.2f, 0.5f);
+        blades[i].facing = meRandom_f(0.0f, 3.14f);
     }
     float camAngle = 0.0f;    // camera: which side we look from
     float time_s = 0.0f;   // our clock
@@ -77,7 +95,7 @@ int main(void) {
                 leanZ += dz / d * push * 0.4f;
             }
 
-            drawBlade(w, blades[i].root, blades[i].tall, leanX, leanZ);
+            drawBlade(w, blades[i].root, blades[i].tall, blades[i].facing, leanX, leanZ);
         }
 
         meEndMode3D(w);
