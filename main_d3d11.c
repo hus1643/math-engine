@@ -3,11 +3,12 @@
 #include <time.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include<string.h>
 
-#define CELL 0.05f
-#define NX 100
-#define NY 80
-#define NZ 100
+#define CELL 0.04f
+#define NX 125
+#define NY 100
+#define NZ 125
 #define NCELLS (NX * NY * NZ)
 #define MAX_BALLS 100000
 
@@ -72,6 +73,8 @@ void colisionCheck(Body *A,Body *B){
 }
 
 float t = 0.0f;  
+long total = 0;
+int count = 0;
 int main(void) {
     MEWindow *w = meInitWindow(1000, 700, "Math Engine");
     if (!w) return 1;
@@ -82,12 +85,15 @@ int main(void) {
        balls[i] = (Body){
             .pos   = { meRandom_f(-2.0f, 2.0f), meRandom_f(0.2f, 3.8f), meRandom_f(-2.0f, 2.0f) },
             .vel   = { meRandom_f(-1.0f, 1.0f), meRandom_f(-1.0f, 1.0f), meRandom_f(-1.0f, 1.0f) },
-            .accel = { 0.0f, -GRAVITY, 0.0f },
+            .accel = { 0.0f, 0.0f, 0.0f },
             .radius = 0.01f,
             .bounciness = meRandom_f(0.8f, 1.0f),
             .color = { meRandom_f(0.1f, 1.0f), meRandom_f(0.7f, 1.0f), meRandom_f(0.3f, 1.0f) }
         };
     }
+    static Body sorted[MAX_BALLS];
+    int frame = 0;
+
     float angle = 0.8f;
     float height = 5.0f; 
     float dist = 9.0f;
@@ -135,6 +141,13 @@ int main(void) {
                 b->vel.y *= b->bounciness; 
             axis_bounce(&b->pos.z, &b->vel.z, -2.5f + r, 2.5f - r);
         }
+        if (++frame % 30 == 0) {
+            int n = 0;
+            for (int c = 0; c < NCELLS; c++)                  // walk the cells in order
+                for (int i = head[c]; i != -1; i = next[i])
+                    sorted[n++] = balls[i];
+            memcpy(balls, sorted, sizeof balls);              // copy back
+        }
         // 1. put every ball into its cell
         for (int c = 0; c < NCELLS; c++) head[c] = -1;
         for (int i = 0; i < MAX_BALLS; i++) {
@@ -176,8 +189,13 @@ int main(void) {
     for (int i = 0; i < MAX_BALLS; i++)
         cubes[i] = (MECubeInstance){ balls[i].pos, balls[i].radius * 2.0f, balls[i].color };
     meDrawCubes(w, cubes, MAX_BALLS);
-    clock_t t2 = clock();
-    printf("physics %ld ms, draw %ld ms\n", (long)(t1 - t0), (long)(t2 - t1));
+    //clock_t t2 = clock();
+    total += (long)(t1 - t0);
+    if (++count == 300) {
+        printf("average physics: %.1f ms\n", total / 300.0);
+        total = 0;
+        count = 0;
+    }
     meEndMode3D(w);
     meEndDrawing(w);
     }
