@@ -30,9 +30,16 @@ int main(void) {
 
         // one blade of grass
         float lean = sinf(time_s * 2.0f) * 0.3f;
-        MEVec3 root = { 0.0f, 0.0f, 0.0f };
-        MEVec3 tip  = { lean, 1.0f, 0.0f };
-        meDrawLine3D(w, root, tip, GREEN);
+        int pieces = 4;
+        MEVec3 below = { 0.0f, 0.0f, 0.0f };          // start at the root
+
+        for (int i = 1; i <= pieces; i++) {
+            float h = (float)i / pieces;              // 0.25, 0.5, 0.75, 1.0
+            MEVec3 above = { lean * h * h, h, 0.0f }; // the next point up
+
+            meDrawLine3D(w, below, above, (MEColor){ 0.2f, 0.8f, 0.2f });
+            below = above;                            // carry on from here
+        }
 
         meEndMode3D(w);
         meEndDrawing(w);
