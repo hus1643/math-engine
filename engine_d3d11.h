@@ -57,7 +57,13 @@ void meDrawGrid(MEWindow *w, int half_lines, float spacing, MEColor c);
 bool meWorldTo2D(const MEWindow *w, MECamera cam, MEVec3 p, MEVec2 *out);
 
 MEVec3 meAdd3(MEVec3 a, MEVec3 b);
+MEVec3 meSub3(MEVec3 a, MEVec3 b);
+float meDot3(MEVec3 a,MEVec3 b);
+float meMag3(MEVec3 p);
+MEVec3 meScale3(MEVec3 a,float b);
 float  meDist3(MEVec3 a, MEVec3 b);
+MEVec3 meNorm3(MEVec3 a);
+MEVec3 meCross3(MEVec3 a, MEVec3 b);
 MEVec3 meRotateY(MEVec3 centre, MEVec3 p, float angle);
 float  meRandom_f(float min, float max);
 

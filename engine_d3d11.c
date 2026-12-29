@@ -569,8 +569,47 @@ void meDrawGrid(MEWindow *w, int half, float spacing, MEColor c) {
 
 /* ---------------- math ---------------- */
 
-MEVec3 meAdd3(MEVec3 a, MEVec3 b) { return (MEVec3){ a.x + b.x, a.y + b.y, a.z + b.z }; }
+MEVec3 meAdd3(MEVec3 a, MEVec3 b) { 
+    return (MEVec3){ 
+        a.x + b.x, 
+        a.y + b.y, 
+        a.z + b.z 
+    }; 
+}
+MEVec3 meSub3(MEVec3 a, MEVec3 b) { 
+    return (MEVec3){ 
+        a.x - b.x, 
+        a.y - b.y, 
+        a.z - b.z 
+    }; 
+}
+float meDot3(MEVec3 a,MEVec3 b){
+    return (a.x*b.x+a.y*b.y+a.z*b.z);
+}
+float meMag3(MEVec3 p){
+    float mag = p.x*p.x + p.y*p.y + p.z*p.z;
+    return sqrtf(mag);
+}
+MEVec3 meScale3(MEVec3 a,float b){
+    return (MEVec3){
+        a.x*b,a.y*b,a.z*b
+    };
+}
+MEVec3 meNorm3(MEVec3 a) {
+    float mag = meMag3(a);
 
+    if (mag == 0.0f)
+        return (MEVec3){0};
+
+    return meScale3(a, 1.0f / mag);
+}
+MEVec3 meCross3(MEVec3 a, MEVec3 b) {
+    return (MEVec3){
+        a.y * b.z - a.z * b.y,
+        a.z * b.x - a.x * b.z,
+        a.x * b.y - a.y * b.x
+    };
+}
 float meDist3(MEVec3 a, MEVec3 b) {
     float x = b.x - a.x;
     float y = b.y - a.y;

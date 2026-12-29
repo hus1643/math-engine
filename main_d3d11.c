@@ -26,14 +26,14 @@ int main(void) {
     if (!w) return 1;
     srand((unsigned)time(NULL));   // Initialization, should only be called once.
     rand();
-    int MAX_BALLS= 2;
+    int MAX_BALLS= 200;
     Body balls[MAX_BALLS];
     for (int i = 0; i < MAX_BALLS; i++){
         balls[i] = (Body){
             .pos   = { (i == 0) ? -1.5f : 1.5f, 1.5f, 0.0f },
             .vel = { (i == 0) ? 1.0f : 0.0f, 0.0f, 0.0f },
             .accel = { 0.0f, 0.0f, 0.0f },
-            .radius = 0.3f,
+            .radius = 0.05f,
             .bounciness = (i == 0) ? 0.9f : 0.5f,
             .color = (i == 0) ? RED : GREEN,
         };
