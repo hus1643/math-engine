@@ -85,7 +85,7 @@ int main(void) {
        balls[i] = (Body){
             .pos   = { meRandom_f(-2.0f, 2.0f), meRandom_f(0.2f, 3.8f), meRandom_f(-2.0f, 2.0f) },
             .vel   = { meRandom_f(-1.0f, 1.0f), meRandom_f(-1.0f, 1.0f), meRandom_f(-1.0f, 1.0f) },
-            .accel = { 0.0f, 0.0f, 0.0f },
+            .accel = { 0.0f,-GRAVITY, 0.0f },
             .radius = 0.01f,
             .bounciness = meRandom_f(0.8f, 1.0f),
             .color = { meRandom_f(0.1f, 1.0f), meRandom_f(0.7f, 1.0f), meRandom_f(0.3f, 1.0f) }
@@ -93,7 +93,8 @@ int main(void) {
     }
     static Body sorted[MAX_BALLS];
     int frame = 0;
-
+    long move_ms = 0, grid_ms = 0, hit_ms = 0;
+    int frames = 0;
     float angle = 0.8f;
     float height = 5.0f; 
     float dist = 9.0f;
@@ -128,7 +129,7 @@ int main(void) {
         meBeginMode3D(w, cam);
         meDrawGrid(w, 20, 0.5f, (MEColor){ 0.25f, 0.25f, 0.25f });
         meDrawCubeWires(w, (MEVec3){ 0, 2, 0 }, (MEVec3){ 5, 4, 5 }, (MEColor){ 0.6f, 0.6f, 0.6f });
-        clock_t t0 = clock();
+        clock_t ta = clock();
         for (int i = 0; i < MAX_BALLS; i++) {
             Body *b = &balls[i];
             b->vel = meAdd3(b->vel, (MEVec3){ b->accel.x * step, b->accel.y * step, b->accel.z * step });
@@ -141,6 +142,7 @@ int main(void) {
                 b->vel.y *= b->bounciness; 
             axis_bounce(&b->pos.z, &b->vel.z, -2.5f + r, 2.5f - r);
         }
+        clock_t tb = clock();
         if (++frame % 30 == 0) {
             int n = 0;
             for (int c = 0; c < NCELLS; c++)                  // walk the cells in order
@@ -158,7 +160,7 @@ int main(void) {
             next[i] = head[c];
             head[c] = i;
         }
-
+        clock_t tc = clock();
         // 2. check each ball against its neighbours
         for (int i = 0; i < MAX_BALLS; i++) {
             int cx = cell_coord(balls[i].pos.x, -2.5f, NX);
@@ -184,17 +186,21 @@ int main(void) {
             }
         }
     // 3. draw, on its own
-    clock_t t1 = clock();
+    clock_t td = clock();
     static MECubeInstance cubes[MAX_BALLS];
     for (int i = 0; i < MAX_BALLS; i++)
         cubes[i] = (MECubeInstance){ balls[i].pos, balls[i].radius * 2.0f, balls[i].color };
     meDrawCubes(w, cubes, MAX_BALLS);
     //clock_t t2 = clock();
-    total += (long)(t1 - t0);
-    if (++count == 300) {
-        printf("average physics: %.1f ms\n", total / 300.0);
-        total = 0;
-        count = 0;
+    move_ms += (long)(tb - ta);
+    grid_ms += (long)(tc - tb);
+    hit_ms  += (long)(td - tc);
+
+    if (++frames == 300) {
+        printf("move %.1f  grid %.1f  collide %.1f ms\n",
+            move_ms / 300.0, grid_ms / 300.0, hit_ms / 300.0);
+        move_ms = grid_ms = hit_ms = 0;
+        frames = 0;
     }
     meEndMode3D(w);
     meEndDrawing(w);
