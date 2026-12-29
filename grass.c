@@ -8,14 +8,14 @@ typedef struct {
     float tall;     // its height
 } Blade;
 
-void drawBlade(MEWindow *w, MEVec3 root, float tall, float lean) {
+void drawBlade(MEWindow *w, MEVec3 root, float tall, float leanX, float leanZ) {
     int pieces = 4;
 
     MEVec3 below = root;
 
     for (int i = 1; i <= pieces; i++) {
         float h = (float)i / pieces;
-        MEVec3 above = { root.x + lean * h * h, h * tall, root.z };
+        MEVec3 above = { root.x + leanX * h * h, h * tall, root.z + leanZ * h * h };
 
         meDrawLine3D(w, below, above, (MEColor){ 0.2f, 0.8f, 0.2f });
         below = above;
@@ -32,7 +32,7 @@ int main(void) {
     }
     float camAngle = 0.0f;    // camera: which side we look from
     float time_s = 0.0f;   // our clock
-
+    MEVec3 ball = { 0.0f, 0.2f, 0.0f };
     while (!meWindowShouldClose(w)) {
         meBeginDrawing(w);
         meClearBackground(w, (MEColor){ 0.05f, 0.05f, 0.08f });
@@ -53,12 +53,31 @@ int main(void) {
         meBeginMode3D(w, cam);
         meDrawGrid(w, 4, 0.5f, (MEColor){ 0.25f, 0.25f, 0.25f });
 
-        // blades of grass
-        for (int i = 0; i < BLADES; i++) {
-            float delay = blades[i].root.x * 2.0f;          // further along = later
-            float lean = sinf(time_s * 2.0f - delay) * 0.12f;
+        // move the ball with W A S D
+        float move = 1.0f * meGetFrameTime(w);
+        if (meIsKeyDown(w, 'W')) ball.z -= move;
+        if (meIsKeyDown(w, 'S')) ball.z += move;
+        if (meIsKeyDown(w, 'A')) ball.x -= move;
+        if (meIsKeyDown(w, 'D')) ball.x += move;
+        meDrawSphere(w, ball, 0.2f, (MEColor){ 0.9f, 0.5f, 0.2f });
 
-            drawBlade(w, blades[i].root, blades[i].tall, lean);
+        float reach = 0.4f;                       // how near counts as close
+
+        for (int i = 0; i < BLADES; i++) {
+            float leanX = sinf(time_s * 2.0f - blades[i].root.x * 2.0f) * 0.12f;
+            float leanZ = 0.0f;
+
+            float dx = blades[i].root.x - ball.x; // arrow from ball to blade
+            float dz = blades[i].root.z - ball.z;
+            float d = sqrtf(dx * dx + dz * dz);   // its length
+
+            if (d < reach && d > 0.0f) {
+                float push = (reach - d) / reach; // 1 = right on top, 0 = at the edge
+                leanX += dx / d * push * 0.4f;
+                leanZ += dz / d * push * 0.4f;
+            }
+
+            drawBlade(w, blades[i].root, blades[i].tall, leanX, leanZ);
         }
 
         meEndMode3D(w);
