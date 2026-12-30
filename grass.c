@@ -20,7 +20,7 @@ void drawBlade(MEWindow *w, MEVec3 root, float tall, float facing,
 
     for (int i = 1; i <= pieces; i++) {
         float h = (float)i / pieces;
-        MEVec3 above = { root.x + leanX * h * h, h * tall, root.z + leanZ * h * h };
+        MEVec3 above = { root.x + leanX * h * h, root.y + h * tall, root.z + leanZ * h * h };
         float aboveHalf = 0.02f * (1.0f - h);     // narrows to a point
         MEColor aboveCol = { 0.05f + 0.45f * h, 0.3f + 0.6f * h, 0.05f + 0.15f * h };
 
@@ -38,6 +38,26 @@ void drawBlade(MEWindow *w, MEVec3 root, float tall, float facing,
         belowCol = aboveCol;
     }
 }
+float ground(float x, float z) {
+    return 0.2f * sinf(x * 2.0f) * cosf(z * 2.0f);
+}
+void drawTerrain(MEWindow *w) {
+    int n = 30;
+    float s = 3.0f / n;
+    for (int i = 0; i < n; i++) {
+        for (int j = 0; j < n; j++) {
+            float x = -1.5f + i * s, z = -1.5f + j * s;
+            MEVec3 a = { x,     ground(x, z),         z };
+            MEVec3 b = { x + s, ground(x + s, z),     z };
+            MEVec3 c = { x + s, ground(x + s, z + s), z + s };
+            MEVec3 d = { x,     ground(x, z + s),     z + s };
+            float g = 0.2f + 0.5f * a.y;   // higher is lighter
+            MEColor col = { 0.1f, g, 0.05f };
+            meVertex(w, a, col); meVertex(w, b, col); meVertex(w, c, col);
+            meVertex(w, a, col); meVertex(w, c, col); meVertex(w, d, col);
+        }
+    }
+}
 
 int main(void) {
     MEWindow *w = meInitWindow(1000, 700, "Grass");
@@ -47,6 +67,7 @@ int main(void) {
         blades[i].root = (MEVec3){ meRandom_f(-1.5f, 1.5f), 0.0f, meRandom_f(-1.5f, 1.5f) };
         blades[i].tall = meRandom_f(0.2f, 0.5f);
         blades[i].facing = meRandom_f(0.0f, 3.14f);
+        blades[i].root.y = ground(blades[i].root.x, blades[i].root.z);
     }
     float camAngle = 0.0f;    // camera: which side we look from
     float time_s = 0.0f;   // our clock
@@ -69,14 +90,15 @@ int main(void) {
         };
 
         meBeginMode3D(w, cam);
-        meDrawGrid(w, 4, 0.5f, (MEColor){ 0.25f, 0.25f, 0.25f });
-
+        //meDrawGrid(w, 4, 0.5f, (MEColor){ 0.25f, 0.25f, 0.25f });
+        drawTerrain(w);
         // move the ball with W A S D
         float move = 1.0f * meGetFrameTime(w);
         if (meIsKeyDown(w, 'W')) ball.z -= move;
         if (meIsKeyDown(w, 'S')) ball.z += move;
         if (meIsKeyDown(w, 'A')) ball.x -= move;
         if (meIsKeyDown(w, 'D')) ball.x += move;
+        ball.y = ground(ball.x, ball.z) + 0.2f;
         meDrawSphere(w, ball, 0.2f, (MEColor){ 0.9f, 0.5f, 0.2f });
 
         float reach = 0.4f;                       // how near counts as close
