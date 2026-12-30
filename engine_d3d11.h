@@ -67,7 +67,16 @@ MEVec3 meNorm3(MEVec3 a);
 MEVec3 meCross3(MEVec3 a, MEVec3 b);
 MEVec3 meRotateY(MEVec3 centre, MEVec3 p, float angle);
 float  meRandom_f(float min, float max);
-
+// 2d vectors
+MEVec2 meAdd2(MEVec2 a, MEVec2 b);
+MEVec2 meSub2(MEVec2 a, MEVec2 b);
+float  meDot2(MEVec2 a, MEVec2 b);
+float  meMag2(MEVec2 p);
+MEVec2 meScale2(MEVec2 a, float b);
+float  meDist2(MEVec2 a, MEVec2 b);
+MEVec2 meNorm2(MEVec2 a);
+float  meCross2(MEVec2 a, MEVec2 b);
+MEVec2 meRotate2(MEVec2 centre, MEVec2 p, float angle);
 // colours
 #define RED ((MEColor){ 1, 0, 0 })
 #define GREEN ((MEColor){ 0, 1, 0 })

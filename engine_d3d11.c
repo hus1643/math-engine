@@ -689,3 +689,61 @@ MEVec3 meRotateY(MEVec3 o, MEVec3 p, float angle) {
 float meRandom_f(float min, float max) {
     return min + (float)rand() / (float)RAND_MAX * (max - min);
 }
+
+//2d vectors
+MEVec2 meAdd2(MEVec2 a, MEVec2 b) {
+    return (MEVec2){
+        a.x + b.x,
+        a.y + b.y
+    };
+}
+
+MEVec2 meSub2(MEVec2 a, MEVec2 b) {
+    return (MEVec2){
+        a.x - b.x,
+        a.y - b.y
+    };
+}
+
+float meDot2(MEVec2 a, MEVec2 b) {
+    return (a.x * b.x + a.y * b.y);
+}
+
+float meMag2(MEVec2 p) {
+    return sqrtf(p.x * p.x + p.y * p.y);
+}
+
+MEVec2 meScale2(MEVec2 a, float b) {
+    return (MEVec2){
+        a.x * b,
+        a.y * b
+    };
+}
+
+float meDist2(MEVec2 a, MEVec2 b) {
+    float x = b.x - a.x;
+    float y = b.y - a.y;
+    return sqrtf(x * x + y * y);
+}
+
+MEVec2 meNorm2(MEVec2 a) {
+    float mag = meMag2(a);
+    if (mag == 0.0f)
+        return (MEVec2){ 0 };
+    return meScale2(a, 1.0f / mag);
+}
+
+/* 2D cross product (returns the signed z-component / area of the parallelogram) */
+float meCross2(MEVec2 a, MEVec2 b) {
+    return (a.x * b.y - a.y * b.x);
+}
+
+/* rotates p counter-clockwise around centre by angle (in radians) */
+MEVec2 meRotate2(MEVec2 centre, MEVec2 p, float angle) {
+    float c = cosf(angle), s = sinf(angle);
+    float x = p.x - centre.x, y = p.y - centre.y;
+    return (MEVec2){
+        x * c - y * s + centre.x,
+        x * s + y * c + centre.y
+    };
+}
