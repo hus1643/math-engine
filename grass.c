@@ -2,7 +2,7 @@
 #include "engine_d3d11.h"
 
 #define BLADES 5000
-
+#define GRAVITY 9.81/2.0
 typedef struct {
     MEVec3 root;    // where it grows
     float tall;     // its height
@@ -86,6 +86,7 @@ int main(void) {
     float time_s = 0.0f;   // our clock
     MEVec3 ball = { 0.0f, 0.2f, 0.0f };
     float velX = 0.0f, velZ = 0.0f;
+    float velY = 0.0f;
     while (!meWindowShouldClose(w)) {
         meBeginDrawing(w);
         meClearBackground(w, (MEColor){ 0.05f, 0.05f, 0.08f });
@@ -129,9 +130,19 @@ int main(void) {
         // 4. velocity changes position
         ball.x += velX * dt;
         ball.z += velZ * dt;
-        ball.y = ground(ball.x, ball.z) + 0.2f;
-        meDrawSphere(w, ball, 0.2f, (MEColor){ 0.9f, 0.5f, 0.2f });
+        
+        // gravity and jumping
+        float floorY = ground(ball.x, ball.z) + 0.2f;
+        velY -= GRAVITY * dt;
+        ball.y += velY * dt;
+        if (ball.y <= floorY) {
+            ball.y = floorY;
+            velY = 0.0f;
+        }
+        if (ball.y <= floorY + 0.05f && meIsKeyDown(w, ME_KEY_SPACE))
+            velY = 2.0f;
 
+        meDrawSphere(w, ball, 0.2f, (MEColor){ 0.9f, 0.5f, 0.2f });
         float reach = 0.4f;                       // how near counts as close
 
         for (int i = 0; i < BLADES; i++) {
