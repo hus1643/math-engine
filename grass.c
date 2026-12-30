@@ -72,6 +72,7 @@ int main(void) {
     float camAngle = 0.0f;    // camera: which side we look from
     float time_s = 0.0f;   // our clock
     MEVec3 ball = { 0.0f, 0.2f, 0.0f };
+    float velX = 0.0f, velZ = 0.0f;
     while (!meWindowShouldClose(w)) {
         meBeginDrawing(w);
         meClearBackground(w, (MEColor){ 0.05f, 0.05f, 0.08f });
@@ -93,11 +94,28 @@ int main(void) {
         //meDrawGrid(w, 4, 0.5f, (MEColor){ 0.25f, 0.25f, 0.25f });
         drawTerrain(w);
         // move the ball with W A S D
-        float move = 1.0f * meGetFrameTime(w);
-        if (meIsKeyDown(w, 'W')) ball.z -= move;
-        if (meIsKeyDown(w, 'S')) ball.z += move;
-        if (meIsKeyDown(w, 'A')) ball.x -= move;
-        if (meIsKeyDown(w, 'D')) ball.x += move;
+        float dt = meGetFrameTime(w);
+
+        // 1. keys change velocity
+        if (meIsKeyDown(w, 'W')) velZ -= 2.0f * dt;
+        if (meIsKeyDown(w, 'S')) velZ += 2.0f * dt;
+        if (meIsKeyDown(w, 'A')) velX -= 2.0f * dt;
+        if (meIsKeyDown(w, 'D')) velX += 2.0f * dt;
+
+        // 2. slope changes velocity
+        float h = 0.01f;
+        float slopeX = (ground(ball.x + h, ball.z) - ground(ball.x - h, ball.z)) / (2 * h);
+        float slopeZ = (ground(ball.x, ball.z + h) - ground(ball.x, ball.z - h)) / (2 * h);
+        // slopeX change velX?
+        velX -= slopeX * 3.0f * dt;
+        velZ -= slopeZ * 3.0f * dt;
+        // 3. friction
+        velX -= velX * 1.0f * dt;
+        velZ -= velZ * 1.0f * dt;
+
+        // 4. velocity changes position
+        ball.x += velX * dt;
+        ball.z += velZ * dt;
         ball.y = ground(ball.x, ball.z) + 0.2f;
         meDrawSphere(w, ball, 0.2f, (MEColor){ 0.9f, 0.5f, 0.2f });
 
