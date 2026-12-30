@@ -2,7 +2,7 @@
 #include "engine_d3d11.h"
 
 #define BLADES 5000
-#define GRAVITY 9.81/2.0
+#define GRAVITY 1.62f
 typedef struct {
     MEVec3 root;    // where it grows
     float tall;     // its height
@@ -160,7 +160,10 @@ int main(void) {
             float dz = blades[i].root.z - ball.z;
             float d = sqrtf(dx * dx + dz * dz);   // its length
 
-            if (d < reach && d > 0.0f) {
+            float ballBottom = ball.y - 0.2f;
+            float bladeTop = r->y + blades[i].tall;
+
+            if (d < reach && d > 0.0f && ballBottom < bladeTop) {
                 float push = (reach - d) / reach; // 1 = right on top, 0 = at the edge
                 leanX += dx / d * push * 0.4f;
                 leanZ += dz / d * push * 0.4f;
