@@ -8,22 +8,30 @@ typedef struct {
     float tall;     // its height
     float facing;   // which way the flat side points
 } Blade;
-
+MEColor fog(MEColor c, float x, float z, MEVec3 ball) {
+    float dx = x - ball.x, dz = z - ball.z;
+    float t = (sqrtf(dx * dx + dz * dz) - 1.2f) / 0.8f;
+    if (t < 0.0f) t = 0.0f;
+    if (t > 1.0f) t = 1.0f;
+    MEColor out = { c.r + (0.05f - c.r) * t,
+                    c.g + (0.05f - c.g) * t,
+                    c.b + (0.08f - c.b) * t };
+    return out;
+}
 void drawBlade(MEWindow *w, MEVec3 root, float tall, float facing,
-               float leanX, float leanZ) {
+               float leanX, float leanZ, MEVec3 ball) {
     int pieces = 4;
     float sx = cosf(facing), sz = sinf(facing);   // sideways direction
 
     MEVec3 below = root;
     float belowHalf = 0.02f;                      // half the width at the root
-    MEColor belowCol = { 0.05f, 0.3f, 0.05f };    // dark at the bottom
+    MEColor belowCol = fog((MEColor){ 0.05f, 0.3f, 0.05f }, root.x, root.z, ball); 
 
     for (int i = 1; i <= pieces; i++) {
         float h = (float)i / pieces;
         MEVec3 above = { root.x + leanX * h * h, root.y + h * tall, root.z + leanZ * h * h };
         float aboveHalf = 0.02f * (1.0f - h);     // narrows to a point
-        MEColor aboveCol = { 0.05f + 0.45f * h, 0.3f + 0.6f * h, 0.05f + 0.15f * h };
-
+        MEColor aboveCol = fog((MEColor){ 0.05f + 0.45f * h, 0.3f + 0.6f * h, 0.05f + 0.15f * h }, root.x, root.z, ball);
         // the four corners of this piece
         MEVec3 a = { below.x - sx * belowHalf, below.y, below.z - sz * belowHalf };
         MEVec3 b = { below.x + sx * belowHalf, below.y, below.z + sz * belowHalf };
@@ -41,20 +49,25 @@ void drawBlade(MEWindow *w, MEVec3 root, float tall, float facing,
 float ground(float x, float z) {
     return 0.2f * sinf(x * 2.0f) * cosf(z * 2.0f);
 }
-void drawTerrain(MEWindow *w) {
-    int n = 30;
-    float s = 3.0f / n;
-    for (int i = 0; i < n; i++) {
-        for (int j = 0; j < n; j++) {
-            float x = -1.5f + i * s, z = -1.5f + j * s;
-            MEVec3 a = { x,     ground(x, z),         z };
-            MEVec3 b = { x + s, ground(x + s, z),     z };
-            MEVec3 c = { x + s, ground(x + s, z + s), z + s };
-            MEVec3 d = { x,     ground(x, z + s),     z + s };
-            float g = 0.2f + 0.5f * a.y;   // higher is lighter
-            MEColor col = { 0.1f, g, 0.05f };
-            meVertex(w, a, col); meVertex(w, b, col); meVertex(w, c, col);
-            meVertex(w, a, col); meVertex(w, c, col); meVertex(w, d, col);
+void groundVertex(MEWindow *w, float x, float z, MEVec3 ball) {
+    float y = ground(x, z);
+    MEColor col = { 0.1f, 0.2f + 0.5f * y, 0.05f };
+    meVertex(w, (MEVec3){ x, y, z }, fog(col, x, z, ball));
+}
+
+void drawTerrain(MEWindow *w, MEVec3 ball) {
+    float s = 0.1f;
+    float startX = floorf(ball.x / s) * s - 2.0f;
+    float startZ = floorf(ball.z / s) * s - 2.0f;
+    for (int i = 0; i < 40; i++) {
+        for (int j = 0; j < 40; j++) {
+            float x = startX + i * s, z = startZ + j * s;
+            groundVertex(w, x, z, ball);
+            groundVertex(w, x + s, z, ball);
+            groundVertex(w, x + s, z + s, ball);
+            groundVertex(w, x, z, ball);
+            groundVertex(w, x + s, z + s, ball);
+            groundVertex(w, x, z + s, ball);
         }
     }
 }
@@ -64,7 +77,7 @@ int main(void) {
     if (!w) return 1;
     Blade blades[BLADES];
     for (int i = 0; i < BLADES; i++) {
-        blades[i].root = (MEVec3){ meRandom_f(-1.5f, 1.5f), 0.0f, meRandom_f(-1.5f, 1.5f) };
+        blades[i].root = (MEVec3){ meRandom_f(-2.0f, 2.0f), 0.0f, meRandom_f(-2.0f, 2.0f) };
         blades[i].tall = meRandom_f(0.2f, 0.5f);
         blades[i].facing = meRandom_f(0.0f, 3.14f);
         blades[i].root.y = ground(blades[i].root.x, blades[i].root.z);
@@ -84,15 +97,15 @@ int main(void) {
             camAngle -= meGetMouseDelta(w).x * 0.005f;
 
         MECamera cam = {
-            { 3.0f * sinf(camAngle), 1.5f, 3.0f * cosf(camAngle) },  // where we are
-            { 0.0f, 0.5f, 0.0f },                              // what we look at
+            { ball.x + 3.0f * sinf(camAngle), ball.y + 1.6f, ball.z + 3.0f * cosf(camAngle) }, // retaltice to the ball
+            { ball.x, ball.y, ball.z },                         // follows the ball
             { 0.0f, 1.0f, 0.0f },                              // which way is up
             60.0f                                              // how wide we see
         };
 
         meBeginMode3D(w, cam);
         //meDrawGrid(w, 4, 0.5f, (MEColor){ 0.25f, 0.25f, 0.25f });
-        drawTerrain(w);
+        drawTerrain(w, ball);
         // move the ball with W A S D
         float dt = meGetFrameTime(w);
 
@@ -122,6 +135,13 @@ int main(void) {
         float reach = 0.4f;                       // how near counts as close
 
         for (int i = 0; i < BLADES; i++) {
+            // recycle grass
+            MEVec3 *r = &blades[i].root;
+            if (r->x - ball.x >  2.0f) r->x -= 4.0f;
+            if (r->x - ball.x < -2.0f) r->x += 4.0f;
+            if (r->z - ball.z >  2.0f) r->z -= 4.0f;
+            if (r->z - ball.z < -2.0f) r->z += 4.0f;
+            r->y = ground(r->x, r->z);
             float leanX = sinf(time_s * 2.0f - blades[i].root.x * 2.0f) * 0.12f;
             float leanZ = 0.0f;
 
@@ -135,7 +155,7 @@ int main(void) {
                 leanZ += dz / d * push * 0.4f;
             }
 
-            drawBlade(w, blades[i].root, blades[i].tall, blades[i].facing, leanX, leanZ);
+            drawBlade(w, blades[i].root, blades[i].tall, blades[i].facing, leanX, leanZ, ball);
         }
 
         meEndMode3D(w);
