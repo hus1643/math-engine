@@ -40,7 +40,55 @@ static void scatterPoints(MEVec3 centre, float radius)
         points[i].alive = 1;
     }
 }
+static bool growStep(void)
+{
+    int oldCount = nodeCount;
 
+    /* 1. Reset pull directions for all existing nodes */
+    for (int i = 0; i < oldCount; i++) {
+        nodes[i].dir = (MEVec3){ 0, 0, 0 };
+        nodes[i].count = 0;
+    }
+
+    /* 2. Match each alive attractor to its closest node */
+    for (int i = 0; i < MAX_POINTS; i++) {
+        if (!points[i].alive) continue;
+
+        int closest = -1;
+        float closestDist = INFLUENCE_D;
+
+        for (int j = 0; j < oldCount; j++) {
+            float d = meDist3(nodes[j].pos, points[i].pos);
+            if (d < KILL_D) {
+                points[i].alive = 0;   /* reached! consume it */
+                closest = -1;
+                break;
+            }
+            if (d < closestDist) {
+                closestDist = d;
+                closest = j;
+            }
+        }
+
+        if (closest != -1) {
+            MEVec3 pull = meNorm3(meSub3(points[i].pos, nodes[closest].pos));
+            nodes[closest].dir = meAdd3(nodes[closest].dir, pull);
+            nodes[closest].count++;
+        }
+    }
+
+    /* 3. Spawn new child nodes */
+    bool grew = false;
+    for (int i = 0; i < oldCount; i++) {
+        if (nodes[i].count > 0 && nodeCount < MAX_NODES) {
+            MEVec3 avgDir = meNorm3(nodes[i].dir);
+            MEVec3 nextPos = meAdd3(nodes[i].pos, meScale3(avgDir, SEGMENT_LEN));
+            nodes[nodeCount++] = (Node){ nextPos, i, { 0, 0, 0 }, 0 };
+            grew = true;
+        }
+    }
+    return grew;
+}
 static void growTrunk(void)
 {
     /* start with the root node */
@@ -89,7 +137,12 @@ int main(void)
             dist * cosf(pitch) * cosf(yaw)
         };
         MECamera cam = { meAdd3(target, offset), target, { 0, 1, 0 }, 45.0f };
-
+        static float timer = 0.0f;
+        timer += meGetFrameTime(w);
+        if (timer > 0.05f) {   /* grow one step every 50ms */
+            growStep();
+            timer = 0.0f;
+        }
         meBeginDrawing(w);
         meClearBackground(w, (MEColor){ 0.08f, 0.09f, 0.12f });
 
