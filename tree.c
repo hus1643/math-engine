@@ -20,6 +20,7 @@ typedef struct {
     int parent;
     MEVec3 dir;
     int count;
+    float radius;
 } Node;
 
 static Node nodes[MAX_NODES];
@@ -83,16 +84,39 @@ static bool growStep(void)
         if (nodes[i].count > 0 && nodeCount < MAX_NODES) {
             MEVec3 avgDir = meNorm3(nodes[i].dir);
             MEVec3 nextPos = meAdd3(nodes[i].pos, meScale3(avgDir, SEGMENT_LEN));
-            nodes[nodeCount++] = (Node){ nextPos, i, { 0, 0, 0 }, 0 };
+            nodes[nodeCount++] = (Node){ nextPos, i, { 0, 0, 0 }, 0, 0.0f };
             grew = true;
         }
     }
     return grew;
 }
+static void computeRadii(void)
+{
+    /* reset everyone to a minimum twig cross-section */
+    for (int i = 0; i < nodeCount; i++) {
+        nodes[i].radius = 0.015f;
+    }
+
+    /* walk backwards from tips to root */
+    for (int i = nodeCount - 1; i > 0; i--) {
+        int p = nodes[i].parent;
+        if (p >= 0) {
+            float r = nodes[i].radius;
+            float pr = nodes[p].radius;
+            /* pipe model: parent cross-sectional area = sum of children */
+            nodes[p].radius = sqrtf(pr * pr + r * r);
+        }
+    }
+
+    /* optional: clamp trunk if it gets too chonky */
+    for (int i = 0; i < nodeCount; i++) {
+        if (nodes[i].radius > 0.35f) nodes[i].radius = 0.35f;
+    }
+}
 static void growTrunk(void)
 {
     /* start with the root node */
-    nodes[nodeCount++] = (Node){ { 0, 0, 0 }, -1, { 0, 0, 0 }, 0 };
+    nodes[nodeCount++] = (Node){ { 0, 0, 0 }, -1, { 0, 0, 0 }, 0, 0.0f };
 
     while (nodeCount < MAX_NODES) {
         Node *tip = &nodes[nodeCount - 1];
@@ -107,7 +131,39 @@ static void growTrunk(void)
         if (found) break;
         int parentIdx = nodeCount - 1;
         MEVec3 nextPos = meAdd3(tip->pos, (MEVec3){ 0, SEGMENT_LEN, 0 });
-        nodes[nodeCount++] = (Node){ nextPos, parentIdx, { 0, 0, 0 }, 0 };
+        nodes[nodeCount++] = (Node){ nextPos, parentIdx, { 0, 0, 0 }, 0, 0.0f };
+    }
+}
+static void drawBranch(MEWindow *w, MEVec3 a, float r1, MEVec3 b, float r2, MEColor col)
+{
+    const int sides = 6;
+    MEVec3 dir = meNorm3(meSub3(b, a));
+    if (meMag3(dir) < 1e-5f) return;
+
+    /* pick a helper vector that isn't parallel to dir */
+    MEVec3 ref = (fabsf(dir.y) < 0.9f) ? (MEVec3){ 0, 1, 0 } : (MEVec3){ 1, 0, 0 };
+    MEVec3 u = meNorm3(meCross3(dir, ref));
+    MEVec3 v = meCross3(dir, u);
+
+    for (int i = 0; i < sides; i++) {
+        float ang0 = 2.0f * 3.14159265f * i / sides;
+        float ang1 = 2.0f * 3.14159265f * (i + 1) / sides;
+
+        MEVec3 d0 = meAdd3(meScale3(u, cosf(ang0)), meScale3(v, sinf(ang0)));
+        MEVec3 d1 = meAdd3(meScale3(u, cosf(ang1)), meScale3(v, sinf(ang1)));
+
+        MEVec3 p0 = meAdd3(a, meScale3(d0, r1));
+        MEVec3 p1 = meAdd3(a, meScale3(d1, r1));
+        MEVec3 p2 = meAdd3(b, meScale3(d1, r2));
+        MEVec3 p3 = meAdd3(b, meScale3(d0, r2));
+
+        /* simple directional shading so it looks 3D */
+        float light = meDot3(d0, meNorm3((MEVec3){ 0.4f, 1.0f, 0.6f }));
+        float k = 0.45f + 0.55f * (light > 0.0f ? light : 0.0f);
+        MEColor shaded = { col.r * k, col.g * k, col.b * k };
+
+        meDrawTriangle3D(w, p0, p1, p2, shaded);
+        meDrawTriangle3D(w, p0, p2, p3, shaded);
     }
 }
 int main(void)
@@ -141,6 +197,7 @@ int main(void)
         timer += meGetFrameTime(w);
         if (timer > 0.05f) {   /* grow one step every 50ms */
             growStep();
+            computeRadii();
             timer = 0.0f;
         }
         meBeginDrawing(w);
@@ -154,8 +211,8 @@ int main(void)
                 meDrawCube(w, points[i].pos, (MEVec3){ 0.05f, 0.05f, 0.05f }, GREEN);
         }
         for (int i = 1; i < nodeCount; i++) {
-            
-            meDrawLine3D(w, nodes[nodes[i].parent].pos, nodes[i].pos, BROWN);
+            int p = nodes[i].parent;
+            drawBranch(w, nodes[p].pos, nodes[p].radius, nodes[i].pos, nodes[i].radius, BROWN);
         }
         meEndMode3D(w);
 
