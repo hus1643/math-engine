@@ -42,17 +42,40 @@ static void scatterPoints(MEVec3 centre, float radius)
         points[i].alive = 1;
     }
 }
+static void computeRadii(void)
+{
+    /* every node starts as a thin twig */
+    for (int i = 0; i < nodeCount; i++) {
+        nodes[i].radius = 0.015f;
+    }
+
+    /* children come after parents, so walk backwards */
+    for (int i = nodeCount - 1; i > 0; i--) {
+        int p = nodes[i].parent;
+        if (p >= 0) {
+            float r = nodes[i].radius;
+            float pr = nodes[p].radius;
+            /* pipe model: areas add up */
+            nodes[p].radius = sqrtf(pr * pr + r * r);
+        }
+    }
+
+    /* limit the trunk thickness */
+    for (int i = 0; i < nodeCount; i++) {
+        if (nodes[i].radius > 0.35f) nodes[i].radius = 0.35f;
+    }
+}
 static bool growStep(void)
 {
     int oldCount = nodeCount;
 
-    /* 1. Reset pull directions for all existing nodes */
+    /* 1. Reset pull directions */
     for (int i = 0; i < oldCount; i++) {
         nodes[i].dir = (MEVec3){ 0, 0, 0 };
         nodes[i].count = 0;
     }
 
-    /* 2. Match each alive attractor to its closest node */
+    /* 2. Each living attractor pulls on its closest node */
     for (int i = 0; i < MAX_POINTS; i++) {
         if (!points[i].alive) continue;
 
@@ -62,7 +85,7 @@ static bool growStep(void)
         for (int j = 0; j < oldCount; j++) {
             float d = meDist3(nodes[j].pos, points[i].pos);
             if (d < KILL_D) {
-                points[i].alive = 0;   /* reached! consume it */
+                points[i].alive = 0;   /* reached, so consume it */
                 closest = -1;
                 break;
             }
@@ -79,40 +102,29 @@ static bool growStep(void)
         }
     }
 
-    /* 3. Spawn new child nodes */
+    /* 3. Grow a child from every node that was pulled */
     bool grew = false;
     for (int i = 0; i < oldCount; i++) {
-        if (nodes[i].count > 0 && nodeCount < MAX_NODES) {
-            MEVec3 avgDir = meNorm3(nodes[i].dir);
-            MEVec3 nextPos = meAdd3(nodes[i].pos, meScale3(avgDir, SEGMENT_LEN));
-            nodes[nodeCount++] = (Node){ nextPos, i, { 0, 0, 0 }, 0, 0.0f };
-            grew = true;
+        if (nodes[i].count == 0 || nodeCount >= MAX_NODES) continue;
+
+        MEVec3 avgDir = meNorm3(nodes[i].dir);
+        MEVec3 nextPos = meAdd3(nodes[i].pos, meScale3(avgDir, SEGMENT_LEN));
+
+        /* skip if this node already has a child in that spot */
+        bool exists = false;
+        for (int j = 0; j < nodeCount; j++) {
+            if (nodes[j].parent == i && meDist3(nodes[j].pos, nextPos) < 0.01f) {
+                exists = true;
+                break;
+            }
         }
+        if (exists) continue;
+
+        nodes[nodeCount++] = (Node){ nextPos, i, { 0, 0, 0 }, 0, 0.0f };
+        grew = true;
     }
+
     return grew;
-}
-static void computeRadii(void)
-{
-    /* reset everyone to a minimum twig cross-section */
-    for (int i = 0; i < nodeCount; i++) {
-        nodes[i].radius = 0.015f;
-    }
-
-    /* walk backwards from tips to root */
-    for (int i = nodeCount - 1; i > 0; i--) {
-        int p = nodes[i].parent;
-        if (p >= 0) {
-            float r = nodes[i].radius;
-            float pr = nodes[p].radius;
-            /* pipe model: parent cross-sectional area = sum of children */
-            nodes[p].radius = sqrtf(pr * pr + r * r);
-        }
-    }
-
-    /* optional: clamp trunk if it gets too chonky */
-    for (int i = 0; i < nodeCount; i++) {
-        if (nodes[i].radius > 0.35f) nodes[i].radius = 0.35f;
-    }
 }
 static void growTrunk(void)
 {
@@ -170,7 +182,7 @@ static void drawBranch(MEWindow *w, MEVec3 a, float r1, MEVec3 b, float r2, MECo
 
 int main(void)
 {
-    MEWindow *w = meInitWindow(1880, 1720, "Space Colonization");
+    MEWindow *w = meInitWindow(1280, 720, "Space Colonization");
     if (!w) return 1;
     float yaw = 0.8f, pitch = 0.3f, dist = 20.0f;
     scatterPoints((MEVec3){ 0, 7, 0 }, 4.0f);
