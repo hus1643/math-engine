@@ -1,6 +1,7 @@
 #include <math.h>
 #include "engine_d3d11.h"
 #include <time.h>
+#include <unistd.h>
 /*
 ref: Modeling Trees with a Space Colonization Algorithm
 Adam Runions, Brendan Lane, and Przemyslaw Prusinkiewicz
@@ -166,9 +167,10 @@ static void drawBranch(MEWindow *w, MEVec3 a, float r1, MEVec3 b, float r2, MECo
         meDrawTriangle3D(w, p0, p2, p3, shaded);
     }
 }
+
 int main(void)
 {
-    MEWindow *w = meInitWindow(1280, 720, "Space Colonization");
+    MEWindow *w = meInitWindow(1880, 1720, "Space Colonization");
     if (!w) return 1;
     float yaw = 0.8f, pitch = 0.3f, dist = 20.0f;
     scatterPoints((MEVec3){ 0, 7, 0 }, 4.0f);

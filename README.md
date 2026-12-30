@@ -2,8 +2,7 @@
 windows: graphics math engine
 
 ### 100k cubes
-<video controls src="100kCubes-gif.mp4" title="100k cubes"></video>
-
+![alt text](100kCubes_g.gif)
 ### Modeling Trees with a Space Colonization Algorithm
 ref: [Modeling Trees with a Space Colonization Algorithm (Runions et al., 2007)](https://algorithmicbotany.org/papers/colonization.egwnp2007.large.pdf)
 
